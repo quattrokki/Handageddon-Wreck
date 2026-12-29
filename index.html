@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:,">
+<title>Gesture Wreck</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #14181b; color: #fff; font: 18px system-ui, sans-serif }
+  form { width: min(340px, 86vw); display: grid; gap: 14px }
+  h1 { margin: 0; color: #ffc21a; font-size: 34px }
+  input, button { font: inherit; padding: 13px; border-radius: 4px; border: 2px solid #3a4146; background: #23292d; color: #fff }
+  button { background: #ffc21a; border-color: #ffc21a; color: #14181b; font-weight: 700; cursor: pointer }
+  button:disabled { opacity: .5 }
+  p { margin: 0; min-height: 1.4em; color: #ff8a7d }
+</style>
+<form>
+  <h1>Gesture Wreck</h1>
+  <label for="word"></label>
+  <input id="word" type="password" autocomplete="current-password" required autofocus>
+  <button></button>
+  <p role="status"></p>
+</form>
+<script type="module">
+import { check, derive, forget, keep, saved } from './lock.js'
+const ru = navigator.language.startsWith('ru'), say = (a, b) => ru ? a : b
+const form = document.querySelector('form'), [button, note] = [form.querySelector('button'), form.querySelector('p')]
+form.querySelector('label').textContent = say('Пароль тестера', 'Tester password')
+button.textContent = say('Войти', 'Enter')
+const meta = await (await fetch('meta.json', { cache: 'no-store' })).json()
+async function enter() {
+  if (!navigator.serviceWorker) throw new Error('worker')
+  await navigator.serviceWorker.register('sw.js', { type: 'module' })
+  await navigator.serviceWorker.ready
+  location.replace('game/')
+}
+const fail = () => { note.textContent = say('Браузер не дал запустить игру. Открой в Chrome или Edge, не в режиме инкогнито', 'The browser blocked the game. Use Chrome or Edge, not a private window'); button.disabled = false }
+const old = await saved().catch(() => undefined)
+if (old?.salt === meta.salt) await enter().catch(fail)
+form.addEventListener('submit', async e => {
+  e.preventDefault()
+  button.disabled = true
+  note.textContent = say('Проверяю…', 'Checking…')
+  const key = await derive(document.getElementById('word').value, meta)
+  if (!await check(key).catch(() => false)) { await forget().catch(() => {}); note.textContent = say('Пароль не подошёл', 'Wrong password'); button.disabled = false; return }
+  await keep({ key, salt: meta.salt }).then(enter).catch(fail)
+})
+</script>
+</html>
